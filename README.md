@@ -4,7 +4,7 @@
 
 ## Online zetten met GitHub Pages
 
-Ga in deze repo naar Settings, Pages. Kies bij Branch `main` en `/ (root)` en klik op Save. Na een paar minuten staat het spel op `https://twan2017.github.io/strand-volleybal/`.
+Ga in deze repo naar Settings, Pages. Kies bij Branch `main` en `/ (root)` en klik op Save. Na een paar minuten staat het spel op `https://twan2017.github.io/Strand-volleybal/`.
 
 ## Installeren als app
 
