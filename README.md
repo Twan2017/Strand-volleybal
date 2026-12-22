@@ -18,10 +18,12 @@ Na de eerste keer openen werkt het ook zonder internet.
 
 | | Lopen | Springen | Slaan |
 |---|---|---|---|
-| Toetsenbord 1 | WASD | spatie | F |
+| Toetsenbord 1 | WASD | spatie of rechtermuisknop | F of linkermuisknop |
 | Toetsenbord 2 | pijltjes | punt | Enter |
 | Joy-Con dwars | stick | onderste knop | andere knoppen |
 | Joy-Con rechtop | stick | L of R | zwaaien of ZL/ZR |
+
+Houd slaan ingedrukt om onder de bal te blijven staan en alleen te mikken.
 
 Slaan door te zwaaien werkt in Chrome of Edge op een computer, met Joy-Cons van de eerste Switch die via bluetooth gekoppeld zijn. Klik in het spel op "Bewegingsbesturing koppelen".
 
