@@ -660,7 +660,7 @@ function hostPeers(peers){let ch=false;const seen=new Set();
     if(!s){const i=[2,3,1].find(i=>slots[i].src==='cpu'||!slots[i].src);if(i===undefined||view!=='lobby')continue;s=slots[i];s.keep=s.c;s.src=id;s.raw=null;ch=true;sfx('hit')}
     if(s.raw!==p.presence.c){s.raw=p.presence.c;s.c=cleanChar(p.presence.c);ch=true}
     const i=Array.isArray(p.presence.i)?p.presence.i:[];net.inputs[p.peer]={net:1,x:clamp(num(i[0]),-1,1),y:clamp(num(i[1]),-1,1),h:num(i[2]),jn:num(i[3]),hn:num(i[4]),sn:num(i[5]),s:clamp(num(i[6]),0,1)}}
-  slots.forEach(s=>{if(s.src.startsWith('net:')&&!seen.has(s.src.slice(4))){delete net.inputs[s.src.slice(4)];s.src='cpu';ch=true}});
+  slots.forEach(s=>{if(s.src.startsWith('net:')&&!seen.has(s.src.slice(4))){delete net.inputs[s.src.slice(4)];s.src='cpu';if(s.keep)s.c=s.keep;G?.ps.forEach(p=>p.c=slots[p.slot].c);ch=true}});
   if(ch){pushHost(true);if(view==='lobby')drawLobby()}}
 function pushHost(force){if(!net.host||!net.room)return;const t=performance.now();if(!force&&t<net.last+33)return;net.last=t;const R=Math.round,g=view==='play'?G:null;
   const m={h:1,s:g?{f:g.phase,c:g.score,v:g.srv,t:g.lastTeam,q:R(g.charge*100)/100,m:paused?'Pauze':g.msg,e:g.ev,k:g.ek,w:g.pw??0,b:[g.ball.x,g.ball.y,g.ball.vx,g.ball.vy,g.ball.z,g.ball.vz].map(R),p:g.ps.map(p=>[p.slot,R(p.x),R(p.y),R(p.vx),R(p.vy),p.act,R(p.at*100)/100,R(p.dive*100)/100,R(p.z),R(p.vz)])}:0};
