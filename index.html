@@ -97,7 +97,7 @@ p{margin:0}
 #jcode{width:120px;text-transform:uppercase}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0}
 .keys dt{color:var(--sand);font-weight:800}.keys dd{margin:0}
-.err{color:#ffd0c5}
+.err{color:#ffd0c5}.err.ok{color:#c4e6ee}button:disabled{opacity:.55;cursor:default}#onSt{overflow-wrap:anywhere}
 @media(max-width:760px){#slots,.split{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:minmax(0,1fr)}}
 </style>
 <main id="panel">
@@ -118,9 +118,9 @@ p{margin:0}
       <p id="hidMsg" class="err" role="status"></p><div id="devs"></div>
     </section>
     <section><h2>Online</h2>
-      <div id="onOff"><p>Maak een potje en geef de code door. Vrienden moeten deze pagina ook kunnen openen, dus deel hem eerst.</p>
+      <div id="onOff"><p id="onTxt">Maak een potje en geef de code door. Vrienden moeten deze pagina ook kunnen openen, dus deel hem eerst.</p>
       <div class="row"><button class="light" id="mk">Potje maken</button><input type="text" id="jcode" maxlength="4" placeholder="Code" aria-label="Spelcode"><button id="jn">Meedoen</button></div><div id="open" class="row" style="margin-top:10px"></div></div>
-      <div id="onOn" hidden><p>Spelcode</p><div class="row"><span id="code"></span><button id="lv">Verlaten</button></div></div>
+      <div id="onOn" hidden><p>Spelcode</p><div class="row"><span id="code"></span><button id="cpl" class="light" hidden>Link kopiëren</button><button id="lv">Verlaten</button></div><p id="onSt" style="margin-top:10px"></p></div>
       <p id="onMsg" class="err" role="status"></p>
     </section>
     <section><h2>Besturing</h2><dl class="keys">
@@ -616,13 +616,44 @@ $('dlg').addEventListener('close',()=>{saveC();drawLobby()});
 /* ---------- Online: de maker rekent, de rest stuurt knoppen ---------- */
 const net={ns:null,room:null,guest:false,host:false,my:-1,inputs:{},peers:{},hp:null,code:'',char:null,keep:null,off:[],last:0,sent:''};
 const onMsg=t=>$('onMsg').textContent=t;
-(async()=>{let ns=null;try{ns=await window.claude?.use?.('room')}catch{}net.ns=ns;
+/* Online buiten claude.ai: rechtstreekse verbinding (WebRTC) via PeerJS. De maker van het potje is het middelpunt. */
+const PEERJS='peerjs.min.js',PRE='strandvolley-tw17-';
+const script=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{s.remove();no(Error('laden'))};document.head.append(s)});
+const p2p={p2p:true,onPeers(){return()=>{}},presence:async()=>{},
+ async join(code,host){
+  if(!window.Peer)await script(PEERJS);
+  const peer=new Peer(host?PRE+code:undefined,window.PEER_OPTS||{}),mine={},links=new Map(),cbs=new Set();let me='',dead=false,beat=0,lost=null;
+  const err=m=>Object.assign(Error(m),{nl:m});
+  const emit=()=>{if(dead)return;const peers=[{peer:me,sameTab:true,kind:'viewer',presence:mine}];for(const[id,l]of links)if(l.ok)peers.push({peer:id,sameTab:false,kind:'viewer',presence:l.p});for(const f of[...cbs])f.f({peers})};
+  // alleen wat veranderd is versturen; bij een volle lijn slaan we een beeld over
+  const send=l=>{if(!l.c.open)return;const busy=(l.c.dataChannel?.bufferedAmount||0)>40000,o={};let n=0;for(const k in mine){if(busy&&k==='s')continue;const j=JSON.stringify(mine[k]);if(l.sent[k]!==j){l.sent[k]=j;o[k]=mine[k];n++}}if(n)l.c.send(o)};
+  const drop=(id,l)=>{if(links.get(id)!==l)return;links.delete(id);try{l.c.close()}catch{}if(!host&&!dead){const c=[...cbs];end();c.forEach(f=>f.e?.())}else emit()};
+  const wire=c=>{const l={c,p:{},sent:{},ok:false,t:Date.now()};links.set(c.peer,l);const okKeys=host?['c','i']:['h','s','l'];
+    const open=()=>{l.ok=true;l.t=Date.now();send(l);emit()};if(c.open)open();else c.on('open',open);
+    c.on('data',d=>{l.t=Date.now();if(!d||typeof d!=='object')return;let ch=false;for(const k of okKeys)if(Object.hasOwn(d,k)){l.p={...l.p,[k]:d[k]};ch=true}if(ch)emit()});
+    c.on('close',()=>drop(c.peer,l));c.on('error',()=>drop(c.peer,l));return l};
+  const end=()=>{if(dead)return;dead=true;clearInterval(beat);removeEventListener('pagehide',end);try{peer.destroy()}catch{}links.clear()};
+  addEventListener('pagehide',end);
+  try{await new Promise((ok,no)=>{const T=setTimeout(()=>no(err('Verbinden duurt te lang. Controleer je internet en probeer het nog eens.')),15000),done=f=>v=>{clearTimeout(T);f(v)};
+    peer.on('error',e=>{if(e.type==='peer-unavailable')done(no)(err('Geen potje gevonden met deze code.'));else if(e.type==='unavailable-id')done(no)(Object.assign(err('bezet'),{taken:true}));else if(e.type==='browser-incompatible')done(no)(err('Deze browser kan niet online spelen.'));else done(no)(err('Verbinden lukte niet. Controleer je internet en probeer het nog eens.'))});
+    peer.on('open',id=>{me=id;if(host)return done(ok)();if(links.size)return;const c=peer.connect(PRE+code,{serialization:'json',reliable:true}),l=wire(c);c.on('open',done(ok));lost=l})})}catch(e){end();throw e}
+  if(host)peer.on('connection',c=>{if(links.size>=6){c.on('open',()=>c.close());return}wire(c)});
+  peer.on('disconnected',()=>{if(!dead)setTimeout(()=>{if(!dead&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}},1500)});
+  beat=setInterval(()=>{const t=Date.now();for(const[id,l]of[...links]){if(l.c.open)try{l.c.send({t})}catch{}if(t-l.t>12000)drop(id,l)}if(host)emit()},2000);
+  return{presence:async o=>{for(const k in o)mine[k]=o[k];for(const l of links.values())if(l.ok)send(l)},
+   onPeers(f,e){const o={f,e};cbs.add(o);setTimeout(emit);return()=>cbs.delete(o)},leave:async()=>end()}}};
+const web=!window.claude?.use;
+(async()=>{let ns=null;if(web){net.ns=p2p;$('onTxt').textContent='Maak een potje en stuur de link naar je vrienden. Iedereen speelt op zijn eigen computer of telefoon, zonder account.';const h=location.hash.slice(1).toLowerCase();if(/^[a-z]{4}$/.test(h)){$('jcode').value=h.toUpperCase();setTimeout(()=>join(h))}return}
+  try{ns=await window.claude.use('room')}catch{}net.ns=ns;
   if(!ns)return;ns.onPeers(({peers})=>{const o=$('open');o.replaceChildren(...peers.filter(p=>!p.sameTab&&/^[a-z]{4}$/.test(p.presence.g||'')).slice(0,5).map(p=>{const b=document.createElement('button');b.textContent='Meedoen met '+String(p.presence.n||'potje').slice(0,12);b.onclick=()=>join(p.presence.g);return b}))},()=>{net.ns=null})})();
 const noNet='Online werkt alleen op de claude.ai-pagina van dit spel, als je bent ingelogd.';
-$('mk').onclick=async()=>{onMsg('');if(!net.ns)return onMsg(noNet);const code=Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz'[pick(23)]).join('');
-  try{const r=await net.ns.join('sv-'+code);Object.assign(net,{room:r,host:true,code,inputs:{},peers:{}});showCode();net.ns.presence({g:code,n:slots[0].c.name}).catch(()=>{});
-    net.off=[r.onPeers(({peers})=>hostPeers(peers),()=>leaveNet('De verbinding is verbroken.'))];pushHost(true)}catch{onMsg('Een potje maken lukte niet. Probeer het zo nog eens.')}};
-function showCode(){$('onOff').hidden=!!net.room;$('onOn').hidden=!net.room;$('code').textContent=net.code.toUpperCase()}
+let busyNet=false;const busy=(b,t)=>{busyNet=b;for(const i of['mk','jn'])$(i).disabled=b;$('onMsg').classList.toggle('ok',b);onMsg(t||'')};
+$('mk').onclick=async()=>{if(busyNet||net.room)return;if(!net.ns)return onMsg(noNet);busy(true,'Potje wordt gemaakt…');let msg='Een potje maken lukte niet. Probeer het zo nog eens.';
+  for(let n=0;n<4;n++){const code=Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz'[pick(23)]).join('');
+  try{const r=web?await p2p.join(code,true):await net.ns.join('sv-'+code);Object.assign(net,{room:r,host:true,code,inputs:{},peers:{}});msg='';showCode();net.ns.presence({g:code,n:slots[0].c.name}).catch(()=>{});
+    net.off=[r.onPeers(({peers})=>hostPeers(peers),()=>leaveNet('De verbinding is verbroken.'))];pushHost(true);break}catch(e){if(e?.taken)continue;msg=e?.nl||msg;break}}busy(false,msg)};
+function showCode(){$('onOff').hidden=!!net.room;$('onOn').hidden=!net.room;$('code').textContent=net.code.toUpperCase();$('cpl').hidden=!web||!net.host;$('onSt').textContent=net.host?'Wacht tot je vrienden hier in de kleedkamer staan en klik dan op Spelen.':'Je bent verbonden.'}
+$('cpl').onclick=async()=>{const u=location.href.split('#')[0]+'#'+net.code;try{await navigator.clipboard.writeText(u);$('cpl').textContent='Gekopieerd'}catch{$('onSt').textContent=u}setTimeout(()=>$('cpl').textContent='Link kopiëren',2000)};
 const num=v=>Number.isFinite(+v)?+v:0;
 function hostPeers(peers){let ch=false;const seen=new Set();
   for(const p of peers){if(p.sameTab||p.kind!=='viewer'||!p.presence.c)continue;seen.add(p.peer);const id='net:'+p.peer;let s=slots.find(s=>s.src===id);
@@ -632,13 +663,13 @@ function hostPeers(peers){let ch=false;const seen=new Set();
   slots.forEach(s=>{if(s.src.startsWith('net:')&&!seen.has(s.src.slice(4))){delete net.inputs[s.src.slice(4)];s.src='cpu';ch=true}});
   if(ch){pushHost(true);if(view==='lobby')drawLobby()}}
 function pushHost(force){if(!net.host||!net.room)return;const t=performance.now();if(!force&&t<net.last+33)return;net.last=t;const R=Math.round,g=view==='play'?G:null;
-  const m={h:1,s:g?{f:g.phase,c:g.score,v:g.srv,t:g.lastTeam,q:R(g.charge*100)/100,m:g.msg,e:g.ev,k:g.ek,w:g.pw??0,b:[g.ball.x,g.ball.y,g.ball.vx,g.ball.vy,g.ball.z,g.ball.vz].map(R),p:g.ps.map(p=>[p.slot,R(p.x),R(p.y),R(p.vx),R(p.vy),p.act,R(p.at*100)/100,R(p.dive*100)/100,R(p.z),R(p.vz)])}:0};
+  const m={h:1,s:g?{f:g.phase,c:g.score,v:g.srv,t:g.lastTeam,q:R(g.charge*100)/100,m:paused?'Pauze':g.msg,e:g.ev,k:g.ek,w:g.pw??0,b:[g.ball.x,g.ball.y,g.ball.vx,g.ball.vy,g.ball.z,g.ball.vz].map(R),p:g.ps.map(p=>[p.slot,R(p.x),R(p.y),R(p.vx),R(p.vy),p.act,R(p.at*100)/100,R(p.dive*100)/100,R(p.z),R(p.vz)])}:0};
   if(force||!pushHost.n||pushHost.n++>30){pushHost.n=1;m.l=slots.map(s=>({c:s.c,s:s.src?s.src.startsWith('net:')?s.src:s.src==='cpu'?'cpu':'h':''}))}
   net.room.presence(m).catch(()=>{})}
 async function join(code){code=String(code).toLowerCase().trim();onMsg('');if(!net.ns)return onMsg(noNet);if(!/^[a-z]{4}$/.test(code))return onMsg('Een code heeft vier letters.');
-  if(net.room)return;try{const r=await net.ns.join('sv-'+code);Object.assign(net,{room:r,guest:true,code,hp:null,my:-1,char:slots[0].c,ctl:slots[0].src,keep:slots.map(s=>({...s})),sent:'',ev:0});showCode();
+  if(net.room||busyNet)return;busy(true,'Verbinden…');try{const r=web?await p2p.join(code,false):await net.ns.join('sv-'+code);Object.assign(net,{room:r,guest:true,code,hp:null,my:-1,char:slots[0].c,ctl:slots[0].src,keep:slots.map(s=>({...s})),sent:'',ev:0});showCode();
     await r.presence({c:net.char});net.off=[r.onPeers(x=>guestPeers(x.peers),()=>leaveNet('De verbinding is verbroken.'))];
-    setTimeout(()=>{if(net.room===r&&!net.hp)leaveNet('Geen potje gevonden met deze code.')},6000);drawLobby()}catch{leaveNet('Meedoen lukte niet. Klopt de code?')}}
+    setTimeout(()=>{if(net.room===r&&!net.hp)leaveNet('Geen potje gevonden met deze code.')},6000);drawLobby();busy(false)}catch(e){busy(false);leaveNet(e?.nl||'Meedoen lukte niet. Klopt de code?')}}
 $('jn').onclick=()=>join($('jcode').value);$('jcode').onkeydown=e=>{if(e.key==='Enter')join($('jcode').value)};$('lv').onclick=()=>leaveNet('');
 function guestPeers(peers){
   const h=net.hp?peers.find(p=>p.peer===net.hp):peers.find(p=>!p.sameTab&&p.presence.h===1);if(!h){if(net.hp)leaveNet('De maker heeft het potje verlaten.');return}
@@ -664,7 +695,9 @@ function leaveNet(msg){const r=net.room,g=net.guest;net.off.forEach(f=>f());net.
 
 /* ---------- Lus ---------- */
 let prev=0,acc=0;
-function frame(ms){const dt=Math.min(.1,(ms-prev)/1000||0);prev=ms;pads();
+/* maker op de achtergrond: een worker tikt door, zodat het potje voor de anderen niet stilstaat */
+try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=()=>{if(!document.hidden||!net.host||view!=='play'||!G)return;const t=performance.now();let dt=Math.min(.25,(t-prev)/1000||0);prev=t;if(!paused){acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}}pushHost(false)}}catch{}
+function frame(ms){const dt=Math.min(.1,Math.max(0,(ms-prev)/1000||0));prev=ms;pads();
   if(net.guest){guestSend();guestStep(dt)}
   else if(view==='play'&&G&&!paused){acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}}
   if(view==='play'){hud();if(net.host)pushHost(false)}

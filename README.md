@@ -27,8 +27,10 @@ Houd slaan ingedrukt om onder de bal te blijven staan en alleen te mikken.
 
 Slaan door te zwaaien werkt in Chrome of Edge op een computer, met Joy-Cons van de eerste Switch die via bluetooth gekoppeld zijn. Klik in het spel op "Bewegingsbesturing koppelen".
 
-Online spelen met een spelcode werkt alleen in de versie op claude.ai, niet in deze web-app.
+## Online spelen
+
+Klik op "Potje maken" en stuur de link of de code van vier letters naar je vrienden. Staan ze in de kleedkamer, klik dan op "Spelen". De computers verbinden rechtstreeks met elkaar (WebRTC); de gratis server van PeerJS helpt alleen bij het vinden van elkaar. Sommige school- en bedrijfsnetwerken houden zulke verbindingen tegen.
 
 ## Techniek
 
-Gewone HTML en JavaScript, zonder bouwstap. Het 3D-beeld gebruikt [three.js](https://threejs.org) r160 (MIT-licentie, `three.min.js`).
+Gewone HTML en JavaScript, zonder bouwstap. Het 3D-beeld gebruikt [three.js](https://threejs.org) r160 (MIT-licentie, `three.min.js`). Online spelen gebruikt [PeerJS](https://peerjs.com) 1.5.4 (MIT-licentie, `peerjs.min.js`).
