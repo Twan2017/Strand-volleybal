@@ -134,7 +134,8 @@ p{margin:0}
 dialog{border:0;border-radius:22px;padding:0;width:min(760px,calc(100vw - 20px));max-height:94vh;background:var(--sand);color:var(--ink)}
 dialog::backdrop{background:#07303cb0}
 #ed{display:grid;grid-template-columns:230px minmax(0,1fr)}
-#ed canvas{width:100%;height:100%;min-height:340px;background:#69cbe0;display:block}
+#pvb{position:relative;min-height:340px;background:#69cbe0}
+#pv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #ed form{padding:18px;display:grid;gap:12px}
 #ed .two{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px}
 #ed fieldset{border:0;padding:0;margin:0}
@@ -144,9 +145,9 @@ dialog::backdrop{background:#07303cb0}
 .sw button.c{border-radius:50%;padding:0;width:44px}
 .sw button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 3px #fff}
 #ed form>.row{position:sticky;bottom:0;background:var(--sand);padding:8px 0}
-@media(max-width:600px){#ed{grid-template-columns:minmax(0,1fr)}#ed canvas{height:190px;min-height:0}}
+@media(max-width:600px){#ed{grid-template-columns:minmax(0,1fr)}#pvb{height:190px;min-height:0}}
 </style>
-<dialog id="dlg" aria-label="Speler maken"><div id="ed"><canvas id="pv"></canvas><form method="dialog">
+<dialog id="dlg" aria-label="Speler maken"><div id="ed"><div id="pvb"><canvas id="pv"></canvas></div><form method="dialog">
   <div class="two"><label>Naam<input type="text" id="eN" maxlength="12" autocomplete="off"></label><label>Nummer<input type="number" id="eR" min="0" max="99"></label></div>
   <div id="opts"></div>
   <label>Wie bestuurt<select id="eC"></select></label>
