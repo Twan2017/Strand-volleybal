@@ -8,6 +8,8 @@ Ga in deze repo naar Settings, Pages. Kies bij Branch `main` en `/ (root)` en kl
 
 ## Installeren als app
 
+Klik in het spel op "App installeren". Verschijnt er geen venster, dan staat er uitleg voor jouw toestel.
+
 - Chrome of Edge op een computer: klik op het installatie-icoon in de adresbalk.
 - Android: menu, App installeren.
 - iPhone of iPad: Deel, Zet op beginscherm.
