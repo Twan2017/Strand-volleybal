@@ -18,6 +18,8 @@ Na de eerste keer openen werkt het ook zonder internet.
 
 ## Besturing
 
+Druk op **+** (op het toetsenbord, op een Joy-Con of op het scherm) voor uitleg met tekeningen. Het spel pauzeert dan.
+
 | | Lopen | Springen | Slaan |
 |---|---|---|---|
 | Toetsenbord 1 | WASD | spatie of rechtermuisknop | F of linkermuisknop |
@@ -27,11 +29,11 @@ Na de eerste keer openen werkt het ook zonder internet.
 
 Houd slaan ingedrukt om onder de bal te blijven staan en alleen te mikken.
 
-Slaan door te zwaaien werkt in Chrome of Edge op een computer, met Joy-Cons van de eerste Switch die via bluetooth gekoppeld zijn. Klik in het spel op "Bewegingsbesturing koppelen".
+Slaan door te zwaaien werkt in Chrome of Edge op een computer, met Joy-Cons van de eerste Switch die via bluetooth gekoppeld zijn. Klik in het menu op "Joy-Cons".
 
 ## Online spelen
 
-Klik op "Potje maken" en stuur de link of de code van vier letters naar je vrienden. Staan ze in de kleedkamer, klik dan op "Spelen". De computers verbinden rechtstreeks met elkaar (WebRTC); de gratis server van PeerJS helpt alleen bij het vinden van elkaar. Sommige school- en bedrijfsnetwerken houden zulke verbindingen tegen.
+Klik op "Online" en dan op "Potje maken" en stuur de link of de code van vier letters naar je vrienden. Staan ze in het menu, klik dan op "Spelen". De computers verbinden rechtstreeks met elkaar (WebRTC); de gratis server van PeerJS helpt alleen bij het vinden van elkaar. Sommige school- en bedrijfsnetwerken houden zulke verbindingen tegen.
 
 ## Techniek
 
