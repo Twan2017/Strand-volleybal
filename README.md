@@ -29,6 +29,8 @@ Druk op **+** (op het toetsenbord, op een Joy-Con of op het scherm) voor uitleg 
 
 Houd slaan ingedrukt om onder de bal te blijven staan en alleen te mikken.
 
+Beweging zet je aan of uit bij Instellingen, bij Joy-Cons of in het pauzemenu.
+
 Slaan door te zwaaien werkt in Chrome of Edge op een computer, met Joy-Cons van de eerste Switch die via bluetooth gekoppeld zijn. Klik in het menu op "Joy-Cons".
 
 ## Online spelen

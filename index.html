@@ -67,6 +67,8 @@ p{margin:0}
 .end #menu{background:linear-gradient(90deg,#07303ce8 0 46%,#07303c00 78%);justify-content:start;padding-left:max(24px,6vw)}
 #stats{border-collapse:collapse;font-size:16px;margin-bottom:6px}#stats th,#stats td{padding:7px 10px;text-align:right}#stats th:first-child,#stats td:first-child{text-align:left;max-width:38vw;overflow:hidden;text-overflow:ellipsis}#stats tr+tr{border-top:1px solid #ffffff40}
 #menu h2{font-size:clamp(32px,6vw,52px);margin-bottom:8px}
+#menu{overflow-y:auto;align-content:safe center}
+@media(max-height:480px){#menu{grid-template-columns:repeat(2,minmax(0,220px));gap:8px;padding:8px}#menu h2{font-size:28px;margin:0}#menu h2,#menu table,#menu .go{grid-column:1/-1}#stats{font-size:14px;margin:0}#stats th,#stats td{padding:2px 8px}#menu .go{font-size:20px;padding:8px}}
 @media(max-width:700px){.end #menu{background:linear-gradient(0deg,#07303cf0 55%,#07303c00);align-content:end;justify-content:center;padding:16px}
 #hud{grid-template-columns:auto 1fr}.board{grid-column:1;font-size:24px}.board span{padding:9px 8px;max-width:17vw;font-size:14px}.board b{min-width:34px}.tools{gap:5px}.ic{width:44px;height:44px}}
 </style>
@@ -76,7 +78,7 @@ p{margin:0}
     <div class="tools"><button id="bHelp" class="ic plus" aria-label="Uitleg besturing" title="Uitleg (+)"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button><button id="bCam" class="ic" aria-label="Andere camera" title="Camera"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/></svg></button><button id="bPause" class="ic" aria-label="Pauze" title="Pauze"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div></div>
   <p id="noGL" hidden>Je browser kan geen 3D tonen. Zet hardwareversnelling aan of probeer een andere browser.</p><div id="meter" hidden><i></i></div><div id="call" role="status"></div><div id="tip"></div>
   <div id="pad"><div id="nub"><i></i></div><button id="tJump">Spring</button><button id="tHit">Sla</button></div>
-  <div id="menu" hidden><h2 id="mT">Pauze</h2><table id="stats" hidden></table><button class="go" id="mGo">Verder</button><button id="mHelp" class="light">Uitleg besturing</button><button id="mRe">Opnieuw beginnen</button><button id="mOut">Naar het menu</button></div>
+  <div id="menu" hidden><h2 id="mT">Pauze</h2><table id="stats" hidden></table><button class="go" id="mGo">Verder</button><button id="mHelp" class="light">Uitleg besturing</button><button id="mMot">Beweging: aan</button><button id="mRe">Opnieuw beginnen</button><button id="mOut">Naar het menu</button></div>
 </div>
 
 <style>
@@ -151,12 +153,13 @@ kbd{display:inline-grid;place-items:center;min-width:38px;height:38px;padding:0 
   <p id="onMsg" class="err" role="status"></p><button class="x" data-x>Sluiten</button></div></dialog>
 <dialog id="dJoy" class="dg" aria-label="Joy-Cons koppelen"><div><h2>Joy-Cons koppelen</h2>
   <ol><li>Houd het kleine knopje op de zijkant van de Joy-Con ingedrukt tot de lampjes lopen.</li><li>Kies hem op je computer bij de bluetooth-instellingen.</li><li>Klik hieronder en kies de Joy-Con. Daarna sla je door te zwaaien.</li></ol>
-  <button class="go" id="hid">Joy-Con kiezen</button><p id="hidMsg" class="err" role="status"></p><div id="devs"></div>
+  <button class="go" id="hid">Joy-Con kiezen</button><p id="hidMsg" class="err" role="status"></p><button id="jMot">Beweging: aan</button><div id="devs"></div>
   <p>Eén losse Joy-Con is één speler. Druk op + op de Joy-Con voor de uitleg.</p><button class="x" data-x>Sluiten</button></div></dialog>
 <dialog id="dSet" class="dg" aria-label="Instellingen"><div><h2>Instellingen</h2>
   <label class="set"><b>Spelen tot</b><select id="pts"><option>7</option><option selected>11</option><option>15</option><option>21</option></select></label>
   <label class="set"><b>Computer</b><select id="lvl"><option value="0">makkelijk</option><option value="1" selected>normaal</option><option value="2">lastig</option></select></label>
   <label class="set"><b>Hulp bij lopen</b><select id="hlp"><option value="1" selected>aan</option><option value="0">uit</option></select><small>Je loopt de laatste stapjes naar de bal vanzelf.</small></label>
+  <label class="set"><b>Beweging Joy-Con</b><select id="mot"><option value="1" selected>aan</option><option value="0">uit</option></select><small id="motT"></small></label>
   <button class="x" data-x>Klaar</button></div></dialog>
 <dialog id="dIns" class="dg" aria-label="App installeren"><div><h2>App installeren</h2><div id="insT"></div><button class="x" data-x>Sluiten</button></div></dialog>
 <dialog id="dHelp" aria-label="Uitleg besturing"><div id="hw"><div id="hh"><h2>Besturing</h2><button data-x class="light">Sluiten</button></div><div id="tabs" role="tablist"></div><div id="hb"></div>
@@ -292,7 +295,7 @@ function joyReport(d,v,L,pro){
   // zwaai: hoeksnelheid (graden/s) en versnelling (g) uit drie metingen
   let gy=0,ac=0;for(let k=0;k<3;k++){const q=12+k*12;if(q+12>v.byteLength)break;const f=i=>v.getInt16(q+i*2,true);
     ac=Math.max(ac,Math.hypot(f(0),f(1),f(2))/4096);gy=Math.max(gy,Math.hypot(f(3),f(4),f(5))*.061)}
-  const t=performance.now();const q=[.65,1,1.5][d.sens??1];if((gy>620*q||ac>1+2*q)&&t>d.last+320){d.last=t;d.s=clamp(Math.max((gy-400)/1300,(ac-2)/5),.15,1);d.sn++;joinDev(d.id)}
+  const t=performance.now();const q=[.65,1,1.5][d.sens??1];if(motion()&&(gy>620*q||ac>1+2*q)&&t>d.last+320){d.last=t;d.s=clamp(Math.max((gy-400)/1300,(ac-2)/5),.15,1);d.sn++;joinDev(d.id)}
   if(j||h)joinDev(d.id);
 }
 const hidMsg=t=>$('hidMsg').textContent=t;
@@ -613,9 +616,13 @@ for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>b.closest('di
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('pointerdown',e=>{if(e.target===d&&d.id!=='dlg'){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}});
 $('oOn').onclick=()=>openD('dOn');$('oJoy').onclick=()=>openD('dJoy');$('oSet').onclick=()=>openD('dSet');
 const setSum=()=>$('oSetS').textContent='tot '+$('pts').value+', '+$('lvl').selectedOptions[0].text;for(const i of['pts','lvl'])$(i).addEventListener('change',setSum);
+/* beweging van de Joy-Con aan of uit, overal dezelfde stand */
+const motion=()=>$('mot').value==='1';
+function setMot(v){$('mot').value=v;store.set('mot',v);const on=v==='1';for(const i of['mMot','jMot'])$(i).textContent='Beweging: '+(on?'aan':'uit');$('motT').textContent=on?'Zwaai om te slaan. De knoppen werken ook.':'Zwaaien doet niets. Je slaat alleen met de knoppen.'}
+setMot(String(store.get('mot')??'1')==='0'?'0':'1');$('mot').onchange=()=>setMot($('mot').value);for(const i of['mMot','jMot'])$(i).onclick=()=>setMot(motion()?'0':'1');
 const HELP=(()=>{const W='#ffffff',I='#07303c',T=(x,y,t,a='start')=>`<text x="${x}" y="${y}" text-anchor="${a}" font-family="Nunito,sans-serif" font-weight="800" font-size="16" fill="#fff">${t}</text>`,L=d=>`<path d="${d}" fill="none" stroke="#ffe2a6" stroke-width="2.5"/>`,B=(x,y,c=W,r=10)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`,P=(x,y)=>`<path d="M${x-7} ${y}h14M${x} ${y-7}v14" stroke="#ffe2a6" stroke-width="5" stroke-linecap="round"/>`;
  const rows=l=>'<dl>'+l.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')+'</dl>';
- const up=`<svg viewBox="0 0 360 258" role="img" aria-label="Joy-Con rechtop"><rect x="146" y="14" width="68" height="20" rx="9" fill="#ff8a70"/><path d="M142 32h44a34 34 0 0 1 34 34v124a34 34 0 0 1-34 34h-44z" fill="#ff5a3c"/><path d="M142 32h10v192h-10z" fill="${I}" opacity=".35"/>${P(164,54)}${B(188,72)}${B(188,112)}${B(170,92)}${B(206,92)}${B(182,156,I,22)}${B(182,156,'#3a5a66',14)}<path d="M246 60q34 40 0 92M262 74q22 28 0 62" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M112 60q-34 40 0 92" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>${L('M182 178v54')}${T(182,248,'lopen en mikken','middle')}${L('M214 24h36')}${T(256,29,'springen')}${L('M156 54H108')}${T(102,46,'uitleg','end')}${T(286,110,'zwaaien')}${T(286,130,'= slaan')}</svg>`;
+ const up=`<svg viewBox="0 0 360 258" role="img" aria-label="Joy-Con rechtop"><rect x="146" y="14" width="68" height="20" rx="9" fill="#ff8a70"/><path d="M142 32h44a34 34 0 0 1 34 34v124a34 34 0 0 1-34 34h-44z" fill="#ff5a3c"/><path d="M142 32h10v192h-10z" fill="${I}" opacity=".35"/>${P(164,54)}${B(188,72)}${B(188,112)}${B(170,92)}${B(206,92)}${B(182,156,I,22)}${B(182,156,'#3a5a66',14)}<path data-m d="M246 60q34 40 0 92M262 74q22 28 0 62" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path data-m d="M112 60q-34 40 0 92" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>${L('M182 178v54')}${T(182,248,'lopen en mikken','middle')}${L('M214 24h36')}${T(256,29,'springen')}${L('M156 54H108')}${T(102,46,'uitleg','end')}<g data-m>${T(286,110,'zwaaien')}${T(286,130,'= slaan')}</g></svg>`;
  const side=`<svg viewBox="0 0 360 230" role="img" aria-label="Joy-Con dwars"><rect x="118" y="58" width="34" height="12" rx="5" fill="#ff8a70"/><rect x="208" y="58" width="34" height="12" rx="5" fill="#ff8a70"/><path d="M80 68h200v44a38 38 0 0 1-38 38H118a38 38 0 0 1-38-38z" fill="#1769c4"/>${B(134,108,I,23)}${B(134,108,'#3a5a66',15)}${B(212,90)}${B(212,128,'#ff5a3c')}${B(193,109)}${B(231,109)}${P(262,86)}${L('M134 131v46')}${T(120,196,'lopen en mikken','middle')}${L('M212 138v40')}${T(236,196,'springen','middle')}${L('M225 58V34')}${L('M135 58V34H225')}${T(180,24,'slaan','middle')}${L('M272 86h22')}${T(299,91,'uitleg')}</svg>`;
  const ph=`<svg viewBox="0 0 360 210" role="img" aria-label="Telefoon"><rect x="30" y="20" width="300" height="150" rx="20" fill="${I}"/><rect x="42" y="30" width="276" height="130" rx="10" fill="#69cbe0"/><path d="M42 105h276v45a10 10 0 0 1-10 10H52a10 10 0 0 1-10-10z" fill="#f6d694"/>${B(92,118,'#07303c66',30)}${B(100,110,W,14)}${B(236,132,I,21)}${B(286,104,'#ff5a3c',21)}${T(92,194,'lopen','middle')}${T(228,194,'springen','middle')}${T(292,194,'slaan','middle')}</svg>`;
  const k=(...a)=>a.map(x=>`<kbd>${x}</kbd>`).join('');
@@ -624,7 +631,7 @@ const HELP=(()=>{const W='#ffffff',I='#07303c',T=(x,y,t,a='start')=>`<text x="${
   side:['Joy-Con dwars',side+rows([['Lopen','de stick'],['Springen','de onderste knop'],['Slaan','een van de andere knoppen, of SL / SR'],['Uitleg','+ of −']])],
   kb:['Toetsenbord','<div class="kb">'+kb('Speler 1',k('W','A','S','D'),k('Spatie'),k('F'),'<p><span>Of muis</span><span>links slaan, rechts springen</span></p>')+kb('Speler 2',k('←','↑','↓','→'),k('.'),k('Enter'),'<p><span>Uitleg</span><span>'+k('+')+'</span></p>')+'</div>'],
   touch:['Telefoon',ph+rows([['Lopen','leg je linkerduim ergens links op het scherm'],['Springen','de knop Spring'],['Slaan','de knop Sla; wordt de rand groen, dan is het tijd'],['Tip','houd je telefoon dwars']])]}})();
-function helpTab(t){$('tabs').replaceChildren(...Object.entries(HELP).map(([k,[n]])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('role','tab');b.setAttribute('aria-selected',k===t);b.onclick=()=>helpTab(k);return b}));$('hb').innerHTML=HELP[t][1]}
+function helpTab(t){$('tabs').replaceChildren(...Object.entries(HELP).map(([k,[n]])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('role','tab');b.setAttribute('aria-selected',k===t);b.onclick=()=>helpTab(k);return b}));$('hb').innerHTML=HELP[t][1];if(t==='up'&&!motion()){const h=$('hb');h.querySelectorAll('[data-m]').forEach(e=>e.remove());h.querySelectorAll('dd')[1].textContent='ZL of ZR (beweging staat uit)';h.querySelectorAll('dd')[2].textContent='L of R'}}
 let helpWas=false;
 function toggleHelp(d){const D=$('dHelp');if(D.open)return D.close();
   const id=d?.id||(net.guest?net.ctl:slots.find(s=>dev[s.src])?.src)||(coarse?'touch':'kb1'),q=dev[id];
