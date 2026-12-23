@@ -133,6 +133,7 @@ dialog::backdrop{background:#07303cb0}
 dialog button.light{background:#fff}dialog button.light:hover{background:#fff8e8}
 ol{margin:0;padding-left:24px}ol li+li{margin-top:6px}
 #devs{display:grid;gap:8px}
+.joy{background:#fff8e8;border-radius:14px;padding:12px;display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px 12px;align-items:center;border:4px solid transparent}.joy.lit{border-color:#1fae62}.joy.off{opacity:.65}.jk{grid-row:1/3;width:32px;height:66px;box-shadow:inset 0 0 0 2px #07303c55}.jk.l{border-radius:16px 4px 4px 16px}.jk.r{border-radius:4px 16px 16px 4px}.joy small{font-size:14px}.joy .row{grid-column:1/-1;gap:6px}.joy .row:empty{display:none}.joy button{font-size:14px;padding:6px 12px}
 #dHelp{width:min(900px,calc(100vw - 20px));background:var(--ink);color:#fff}
 #hw{padding:20px 22px 24px;display:grid;gap:16px}
 #hh{display:flex;align-items:center;gap:12px}#hh h2{flex:1;font-size:32px}
@@ -154,7 +155,7 @@ kbd{display:inline-grid;place-items:center;min-width:38px;height:38px;padding:0 
 <dialog id="dJoy" class="dg" aria-label="Joy-Cons koppelen"><div><h2>Joy-Cons koppelen</h2>
   <ol><li>Houd het kleine knopje op de zijkant van de Joy-Con ingedrukt tot de lampjes lopen.</li><li>Kies hem op je computer bij de bluetooth-instellingen.</li><li>Klik hieronder en kies de Joy-Con. Daarna sla je door te zwaaien.</li></ol>
   <button class="go" id="hid">Joy-Con kiezen</button><p id="hidMsg" class="err" role="status"></p><button id="jMot">Beweging: aan</button><div id="devs"></div>
-  <p>Eén losse Joy-Con is één speler. Druk op + op de Joy-Con voor de uitleg.</p><button class="x" data-x>Sluiten</button></div></dialog>
+  <p>Weet je niet welke welke is? Druk op een knop van de Joy-Con: zijn vakje krijgt een groene rand. Of klik op Laat trillen. Kies elke Joy-Con apart met de rode knop.</p><button class="x" data-x>Sluiten</button></div></dialog>
 <dialog id="dSet" class="dg" aria-label="Instellingen"><div><h2>Instellingen</h2>
   <label class="set"><b>Spelen tot</b><select id="pts"><option>7</option><option selected>11</option><option>15</option><option>21</option></select></label>
   <label class="set"><b>Computer</b><select id="lvl"><option value="0">makkelijk</option><option value="1" selected>normaal</option><option value="2">lastig</option></select></label>
@@ -263,19 +264,33 @@ function joinDev(id){ // eerste knopdruk = meedoen
 
 /* Joy-Con via WebHID: knoppen, stick, beweging en trillen */
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+/* joys = alle Joy-Cons die dit spel kent, ook als ze uit staan; dev = alleen wat nu aan staat.
+   Het adres in de Joy-Con zelf (mac) houdt twee gelijke Joy-Cons uit elkaar en onthoudt de naam. */
+const joys={},joyMem=()=>{const m=store.get('joy');return m&&typeof m==='object'?m:{}};
+const joyLabel=J=>J.name||`${J.pro?'Pro Controller':'Joy-Con'} ${J.nr}`+(J.pro?'':J.L?' (links)':' (rechts)');
+function joySave(J){if(!J.mac)return;const m=joyMem();m[J.mac]={name:J.name,up:J.up,sens:J.sens};store.set('joy',m)}
+function joyOff(id){if(!dev[id])return;delete dev[id];drawLobby()}
 async function openJoy(h){
-  const id='jc'+(h.svId||(h.svId=++openJoy.n));if(dev[id])return;
-  if(!h.opened)await h.open();
-  const L=h.productId===0x2006,pro=h.productId===0x2009,d=mkDev(id,(pro?'Pro Controller':L?'Joy-Con links':'Joy-Con rechts')+' (beweging)');
-  Object.assign(d,{hid:h,up:!pro,pro,n:0,c:null,last:0});
-  const quiet=[0,1,0x40,0x40,0,1,0x40,0x40],cmd=(...a)=>h.sendReport(1,new Uint8Array([d.n++&15,...quiet,...a]));
-  h.addEventListener('inputreport',e=>{if(e.reportId===0x30&&dev[id]===d)joyReport(d,e.data,L,pro)});
-  for(const c of[[0x48,1],[0x40,1],[3,0x30],[0x30,1<<((openJoy.n-1)%4)]]){await cmd(...c);await wait(60)}
-  d.buzz=()=>{const t=performance.now();if(t<(d.bz||0)+150)return;d.bz=t;const on=rumble(160,320,.55),q=[0,1,0x40,0x40];
-    h.sendReport(0x10,new Uint8Array([d.n++&15,...on,...on])).then(()=>wait(90)).then(()=>h.sendReport(0x10,new Uint8Array([d.n++&15,...q,...q]))).catch(()=>{})};
-  drawLobby();
+  if(h.svBusy||h.svId&&dev[h.svId])return;h.svBusy=true;
+  const until=async(f,ms)=>{for(let t=0;t<ms&&!f();t+=30)await wait(30);return f()},quiet=[0,1,0x40,0x40,0,1,0x40,0x40];
+  const out=(id,a)=>{h.svN=(h.svN||0)+1;return Promise.race([h.sendReport(id,new Uint8Array([h.svN&15,...a])),wait(1500).then(()=>{throw Error('uit')})])},cmd=(...a)=>out(1,[...quiet,...a]);
+  try{
+    if(!h.opened)await h.open();
+    const L=h.productId===0x2006,pro=h.productId===0x2009,hex=(v,o,n)=>Array.from({length:n},(_,i)=>v.getUint8(o+i).toString(16).padStart(2,'0')).join('');
+    if(!h.svL){h.svL=true;h.addEventListener('inputreport',e=>{const v=e.data;h.svT=performance.now();
+      if(e.reportId===0x21&&v.byteLength>=25){const k=v.getUint8(13);if(k===2)h.svMac=hex(v,18,6);else if(k===0x10&&v.getUint32(14,true)===0x6050)h.svCol='#'+hex(v,19,3)}
+      const d=dev[h.svId];if(e.reportId===0x30&&d&&d.hid===h){joyReport(d,v,L,pro);joys[h.svId].el?.classList.toggle('lit',!!(v.getUint8(2)|v.getUint8(3)&63|v.getUint8(4))||performance.now()-d.last<350)}})}
+    h.svT=0;await cmd(2);if(!await until(()=>h.svT,1200))throw Error('uit');await until(()=>h.svMac,500);
+    if(!h.svCol){await cmd(0x10,0x50,0x60,0,0,6);await until(()=>h.svCol,500)}
+    let J=Object.values(joys).find(j=>j.h===h||h.svMac&&j.mac===h.svMac);
+    if(!J){const nr=Object.keys(joys).length+1,m=joyMem()[h.svMac]||{};J=joys['jc'+nr]={id:'jc'+nr,nr,L,pro,mac:h.svMac,name:String(m.name||'').slice(0,14),up:m.up??!pro,sens:[0,1,2].includes(m.sens)?m.sens:1}}
+    J.h=h;J.col=h.svCol||'#8a979c';h.svId=J.id;
+    for(const c of[[0x48,1],[0x40,1],[3,0x30],[0x30,1<<((J.nr-1)%4)]]){await cmd(...c);await wait(60)}
+    const d=mkDev(J.id,joyLabel(J));Object.assign(d,{hid:h,up:J.up,sens:J.sens,pro,c:null,last:-1e4});
+    d.buzz=()=>{const t=performance.now();if(t<(d.bz||0)+150)return;d.bz=t;const on=rumble(160,320,.55),q=[0,1,0x40,0x40];out(0x10,[...on,...on]).then(()=>wait(90)).then(()=>out(0x10,[...q,...q])).catch(()=>{})};
+    drawLobby();
+  }finally{h.svBusy=false}
 }
-openJoy.n=0;
 function rumble(lo,hi,a){const hf=(Math.round(32*Math.log2(hi*.1))-0x60)*4,lf=Math.round(32*Math.log2(lo*.1))-0x40;
   const ha=Math.round((Math.log2(a*1000)*32-0x60)*2-0xf6);let la=Math.round(ha*.5);const odd=la%2;if(odd)la--;la=(la>>1)+0x40;if(odd)la|=0x8000;
   return[hf&255,(ha+((hf>>8)&255))&255,(lf+((la>>8)&255))&255,la&255]}
@@ -302,10 +317,13 @@ const hidMsg=t=>$('hidMsg').textContent=t;
 $('hid').onclick=async()=>{hidMsg('');
   if(!navigator.hid)return hidMsg('Deze browser kan dit niet. Gebruik Chrome of Edge op een computer.');
   try{const l=await navigator.hid.requestDevice({filters:[0x2006,0x2007,0x2009].map(p=>({vendorId:0x57e,productId:p}))});
-    if(!l.length)return hidMsg('Geen Joy-Con gekozen. Staat hij aan en is hij via bluetooth gekoppeld?');for(const h of l)await openJoy(h)}
+    if(!l.length)return hidMsg('Geen Joy-Con gekozen. Staat hij aan en is hij via bluetooth gekoppeld?');
+    for(const h of l)try{await openJoy(h)}catch{hidMsg('Deze Joy-Con staat uit. Druk op een knop tot de lampjes branden; hij komt dan vanzelf in de lijst.')}}
   catch(e){hidMsg(e.name==='SecurityError'||e.name==='NotAllowedError'&&window!==top?'Bewegingsbesturing is hier geblokkeerd. Open het losse bestand strandvolley.html in Chrome of Edge; daar werkt het wel.':'Koppelen lukte niet: '+e.message)}};
-if(navigator.hid){navigator.hid.addEventListener?.('disconnect',e=>{for(const d of Object.values(dev))if(d.hid===e.device)dropDev(d.id)});
-  navigator.hid.getDevices?.().then(async l=>{for(const h of l)if([0x2006,0x2007,0x2009].includes(h.productId))await openJoy(h).catch(()=>{})}).catch(()=>{})}
+/* elke 3 seconden: valt er een stil, dan staat hij uit; gaat er een aan die je eerder koos, dan doet hij vanzelf weer mee */
+if(navigator.hid){navigator.hid.addEventListener?.('disconnect',e=>joyOff(e.device.svId));
+  const look=async()=>{for(const d of Object.values(dev))if(d.hid&&performance.now()-d.hid.svT>3500)joyOff(d.id);
+    try{for(const h of await navigator.hid.getDevices())if(h.vendorId===0x57e&&[0x2006,0x2007,0x2009].includes(h.productId))openJoy(h).catch(()=>{})}catch{}};look();setInterval(look,3000)}
 
 /* ---------- Geluid ---------- */
 let AC=null,mute=!!store.get('mute');
@@ -655,14 +673,26 @@ $('bPause').onclick=togglePause;$('bCam').onclick=()=>{camMode=camMode==='auto'?
 $('mOut').onclick=()=>{if(net.guest)leaveNet('');else{G=null;setView('lobby');pushHost(true)}};
 $('start').onclick=()=>{wake();newGame();setView('play');document.activeElement?.blur()};
 $('lvl').value=store.get('lvl')??1;$('pts').value=store.get('pts')??11;$('hlp').value=store.get('hlp')??1;$('lvl').onchange=$('pts').onchange=$('hlp').onchange=()=>{store.set('hlp',$('hlp').value);store.set('lvl',$('lvl').value);store.set('pts',$('pts').value)};
-const srcName=s=>s==='cpu'?'Computer':!s?'Vrije plek':s.startsWith('net:')?'Online speler':dev[s]?.label||'Niet verbonden';
+const srcName=s=>s==='cpu'?'Computer':!s?'Vrije plek':s.startsWith('net:')?'Online speler':dev[s]?.label||(joys[s]?joyLabel(joys[s]).replace(/ \(.*/,'')+' uit':'Niet verbonden');
 function drawLobby(){
   $('slots').replaceChildren(...slots.map((s,i)=>{const b=document.createElement('button'),n=document.createElement('i'),t=document.createElement('strong'),m=document.createElement('small'),on=!!s.src,col=PAL.shirt[s.c.shirt];b.className='slot'+(on?'':' e');
     if(on){n.textContent=s.c.num;n.style.background=col;n.style.color=lum(col)>150?'#07303c':'#fff'}t.textContent=on?s.c.name:'Leeg';m.textContent=on?(s.src==='touch'?'Touch':srcName(s.src).replace(/ \(.*/,'').replace('Online speler','Online')):'meedoen';
     b.disabled=net.guest?i!==net.my:s.src.startsWith('net:');b.setAttribute('aria-label',on?`${s.c.name}, nummer ${s.c.num}, ${srcName(s.src)}. Aanpassen`:'Speler toevoegen, team '+(i<2?'links':'rechts'));b.onclick=()=>edit(net.guest?0:i);b.append(n,t,m);return b}));
   $('start').hidden=$('oSet').hidden=net.guest;setSum();$('wait').hidden=!net.guest;
-  $('devs').replaceChildren(...Object.values(dev).filter(d=>d.hid&&!d.pro).map(d=>{const r=document.createElement('div');r.className='row';const b=document.createElement('button');const T=()=>b.textContent=d.up?'Rechtop vast':'Dwars vast';T();b.onclick=()=>{d.up=!d.up;T()};const c=document.createElement('button'),U=()=>c.textContent='Zwaai: '+['licht','normaal','stevig'][d.sens??1];U();c.onclick=()=>{d.sens=((d.sens??1)+1)%3;U()};r.append(d.label,b,c);return r}));
+  drawJoys();
 }
+/* lijst met Joy-Cons: kleur, naam, aan of uit, en laten trillen */
+function drawJoys(){const box=$('devs');if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
+  const E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+  box.replaceChildren(...Object.values(joys).map(J=>{const d=dev[J.id],r=E('div','joy'+(d?'':' off')),k=E('span','jk '+(J.L?'l':'r')),n=E('input'),st=E('small',''),w=E('div','row'),bt=(t,f)=>{const b=E('button','',t);b.onclick=()=>f(b);w.append(b)};
+    k.style.background=J.col;n.type='text';n.maxLength=14;n.value=J.name;n.placeholder=joyLabel({...J,name:''});n.setAttribute('aria-label','Naam van deze Joy-Con');
+    n.oninput=()=>{J.name=n.value.trim().slice(0,14);if(dev[J.id])dev[J.id].label=joyLabel(J);joySave(J)};n.onblur=()=>setTimeout(drawLobby,150);
+    const i=slots.findIndex(s=>s.src===J.id);st.textContent=d?(J.pro?'':(J.L?'Links':'Rechts')+', ')+`verbonden, lampje ${(J.nr-1)%4+1}`+(i>=0?`, ${slots[i].c.name}`:''):'Staat uit. Druk op een knop om hem aan te zetten.';
+    if(d){bt('Laat trillen',async()=>{for(let q=0;q<4;q++){d.buzz();await wait(260)}});
+      if(!J.pro)bt(J.up?'Rechtop vast':'Dwars vast',b=>{d.up=J.up=!J.up;b.textContent=J.up?'Rechtop vast':'Dwars vast';joySave(J)});
+      const Z=['licht','normaal','stevig'];bt('Zwaai: '+Z[J.sens],b=>{d.sens=J.sens=(J.sens+1)%3;b.textContent='Zwaai: '+Z[J.sens];joySave(J)})}
+    J.el=r;r.append(k,n,st,w);return r}));
+  if(!box.children.length)box.append(E('p','','Nog geen Joy-Cons in het spel. Hier zie je straks welke welke is.'))}
 /* installeren als app: echte installatieknop waar dat kan, anders uitleg voor dit toestel */
 {const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||/Macintosh/.test(ua)&&navigator.maxTouchPoints>1,droid=/Android/.test(ua),app=matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone;
  const inApp=/FBAN|FBAV|Instagram|Snapchat|TikTok|musical_ly|WhatsApp|Line\/|; wv\)/i.test(ua)||ios&&!/Safari\//.test(ua);let ask=null;
